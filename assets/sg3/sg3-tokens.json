@@ -1,0 +1,1 @@
+{"brand":"松果","version":"03","colors":{"canvas":"#060910","blueberry":"#203D96","accent":"#9ACAFF","focused":"#F7FAFF"},"motion":{"focusMs":180,"scale":1.034,"pageMs":240,"reduceMotion":true},"target":{"iosPt":44,"androidDp":48,"tvCanvas":[1920,1080],"safeInlinePercent":5},"art":{"atlas":"sg3-films.png","columns":2,"rows":3,"titles":["海岸来信","星海以外","夜雨之后","萤火森林","雪线之上","夏日慢车"]}}

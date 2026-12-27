@@ -1,0 +1,3 @@
+[workspace]
+members = ["crates/songguo-core", "rust"]
+resolver = "2"

@@ -1,0 +1,14 @@
+analyzer:
+  exclude:
+    - .cache/**
+    - build/**
+    - lib/src/rust/**
+    - target/**
+    - android/**
+    - ios/**
+    - macos/**
+linter:
+  rules:
+    - avoid_print
+    - use_build_context_synchronously
+    - unawaited_futures
