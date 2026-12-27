@@ -1,6 +1,10 @@
 # 松果 3.0 · 开发入口
 
-**下一项是 SG-01a，排查 Android 17 模拟器播放黑屏。** API 28、35 手机和 API 36 电视已通过播放回归。API 37 可编译、安装、启动和搜索，视频画面验收仍未通过。当前用 Flutter 共享界面、Rust 处理检索，`media_kit` 接入 libmpv。最终引擎待同设备对比后确定。
+**下一项是 SG-01a，排查 Android 17 模拟器播放黑屏。** API 28、35 手机和 API 36 电视模拟器已通过播放回归。API 37 可编译、安装、启动和搜索，视频画面验收仍未通过。当前用 Flutter 共享界面、Rust 处理检索，`media_kit` 接入 libmpv。最终引擎待同设备对比后确定。
+
+## TV 硬件实测入口
+
+[松果 3 实体电视硬件验收说明](docs/tv-hardware-acceptance.md) · **待实测**。在实体电视上使用独立于 ADB 的远程遥控器操作，以实屏画面和声音取证。模拟器回归、手机运行和投屏到电视均不能代替本项。
 
 ## Android 兼容范围
 
@@ -33,7 +37,7 @@ make check
 
 ## SG-02 的首个开发提交
 
-1. 先在索尼电视安装调试包，使用方向键和确定键播放自带短片，核对画面变化与两次返回。再在 Mac 上构建 iPhone 版本，用同一短片对照。记录设备型号、系统、引擎和输出方式。
+1. 先按 [TV 硬件实测流程](docs/tv-hardware-acceptance.md) 在索尼电视通过非 ADB 渠道安装 Profile 或 Release 包，使用方向键和确定键播放自带短片，核对画面变化与两次返回。再在 Mac 上构建 iPhone 版本，用同一短片对照。记录设备型号、系统、引擎和输出方式。
 2. 从 `lib/src/playback/samples.dart` 增加“打开本地文件”。保留内置短片，抽出资源描述对象区分包内路径和系统文件句柄。Android 使用系统选择器，Apple 使用系统文档选择器。取消时保留列表和原焦点，授权失效时提示重新选择。
 3. 在 `lib/src/playback/mpv_probe.dart` 打开获准的本地资源，验证暂停、拖动、退出和再次打开。不要把目录、访问令牌和媒体数据传给 Rust，也不要把真实影片打进 APK。
 4. 为资源选择成功、取消、撤权和无效文件补测试。运行 `make check`，按 A2 记录两端结果。缺少设备时可以完成选择器开发和自动测试，A2 继续保持待测。
@@ -68,7 +72,7 @@ API=28 bash tools/android.sh stop
 
 手机默认使用端口 5554，电视使用 5556。API 37 追加 `IMAGE37=37.2` 可复现另一款 Android 17 镜像，使用 sg372、端口 5558 和 `build/smoke-37.2/`。每次只运行一个模拟器。Linux 上默认使用已有 KVM 权限。若 `/dev/kvm` 仅 root 可读写且有 sudo 授权，可在 `make emulator` 追加 `TEMP_KVM=1`。启动脚本检查原始权限，临时为当前用户添加 ACL，ADB 可用后恢复。
 
-连接已授权的 Android 真机后用 `bash tools/android.sh devices` 查设备 ID，再用 `make run DEVICE=设备ID` 启动 Profile 构建。正式测量前核对构建类型。调试包的耗时不可作为性能基线。
+以下设备命令仅用于开发调试，禁止用于 TV 硬件验收。连接已授权的 Android 真机后用 `bash tools/android.sh devices` 查设备 ID，再用 `make run DEVICE=设备ID` 启动 Profile 构建。正式测量前核对构建类型。调试包的耗时不可作为性能基线。
 
 ## 新环境准备
 
