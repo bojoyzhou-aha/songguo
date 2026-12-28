@@ -10,4 +10,9 @@
 
 ## 轮次索引
 
-当前尚无执行报告。`TEMPLATE.md` 是空白模板，不计为已执行轮次。
+| 轮次 | 构建与结论 | 失败清单 |
+|---|---|---|
+| [2026-12-28 / mac-m3pro / r01](2026-12-28_build-1_mac-m3pro_r01.md) | Release 前置失败：CocoaPods、Rust x64 目标缺失；未运行应用 | [r01](../failures/2026-12-28_build-1_mac-m3pro_r01.md) |
+| [2026-12-28 / mac-m3pro / r02](2026-12-28_build-1_mac-m3pro_r02.md) | Release 构建、13 组查询、S0 动态画面、三轮关闭/退出重开通过；完整验收待完成 | [r02](../failures/2026-12-28_build-1_mac-m3pro_r02.md) |
+
+`TEMPLATE.md` 是空白模板，不计为已执行轮次。r02 为当前最新实测，不替代 iOS、Intel 实体设备或发布验收。

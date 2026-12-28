@@ -8,6 +8,8 @@
 
 [验收说明与报告归档](docs/acceptance/README.md) · [Mac](docs/acceptance/macos/README.md) · [iPhone](docs/acceptance/ios/README.md) · [Android 手机](docs/acceptance/android/README.md)
 
+Mac 已完成 [2026-12-28 Release 部分实测](docs/acceptance/macos/reports/2026-12-28_build-1_mac-m3pro_r02.md)：固定查询、S0 动态画面和三轮关闭/退出重开有证据；[输入自动化待复核及其他阻塞](docs/acceptance/macos/failures/2026-12-28_build-1_mac-m3pro_r02.md)单独归档。完整平台、iOS 和发布验收未完成，不能替代 SG-02 的电视/iPhone 与选片要求。
+
 [松果 3 实体电视硬件验收说明](docs/acceptance/tv/README.md) · **待实测**。在实体电视上使用独立于 ADB 的远程遥控器操作，以实屏画面和声音取证。模拟器回归、手机运行和投屏到电视均不能代替本项。
 
 ## Android 兼容范围
@@ -82,6 +84,6 @@ API=28 bash tools/android.sh stop
 
 - 本次验证使用 Flutter 3.50.4、Dart 3.14.4、Rust 1.100.0、JDK 21、Python 3.11 和 Make。先确保 Flutter 与 rustup 可用，运行 `rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy`。在新环境中将该工具链用于本项目。模拟器画面校验需要 Python 的 Pillow。
 - 在 Linux x86_64 上按需要运行 `make android-setup API=28`、`make android-setup API=35`、`make android-setup API=37` 或 `make android-setup TV=1`。首次按需确认组件许可。脚本使用 SDK 包 `platforms;android-37.0` 和 Build Tools 37.0.0，另保留插件依赖的 SDK 36 和 Build Tools 36.0.0。NDK 28.2.13676358 和 CMake 3.22.1 见 `tools/android.sh`。SDK 与模拟器缓存不随源码分发。
-- iPhone 与 macOS 需要 Mac、Xcode、对应目标工具链及插件所需的 CocoaPods。先运行 `make deps` 和 `flutter devices`。iPhone 用 Xcode 设置开发签名，再执行 `flutter run --profile -d 设备ID`，Mac 执行 `flutter run -d macos`。两端尚未在本机编译。
+- iPhone 与 macOS 需要 Mac、Xcode、对应目标工具链及插件所需的 CocoaPods。先运行 `make deps` 和 `flutter devices`。iPhone 用 Xcode 设置开发签名，再执行 `flutter run --profile -d 设备ID`，Mac 执行 `flutter run -d macos`。Mac 双架构 Release 还需同工具链的 ARM/Intel Rust 目标，见[测试指南](docs/acceptance/TESTING.md)。本机 Mac Release 已构建并部分实测；iOS 尚未编译。
 - 接口代码已生成并纳入版本库。仅在改动 `rust/src/api.rs` 后运行 `make bridge`。新机先安装 `cargo install --locked flutter_rust_bridge_codegen@2.13.0 cargo-expand@1.0.131`。检索逻辑修改位置为 `crates/songguo-core/src/lib.rs`。
 - 新增样片只使用可分发短片，其他文件即使被 Git 忽略也可能被 Flutter 打包。个人记录置于 `private/`，不得保存真实凭据。生产签名和正式包名待确认。

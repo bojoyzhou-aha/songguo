@@ -27,9 +27,21 @@ private/                         忽略提交的原始日志、媒体、CSV、�
 
 原有 `AND-*`、`MAC-*`、`IOS-*`、`TV-*` 编号保留，新增公共编号 `COM-*`。旧报告按当时规范解释，不因公共用例拆分而重写。新增功能写公共用例还是端专项，按是否依赖操作系统行为判断。
 
+### 本次交付如何查找
+
+| 要找的内容 | 入口与保存规则 |
+|---|---|
+| 可复用功能步骤 | [common/README.md](common/README.md)，共 39 条；各端不复制步骤 |
+| 平台特殊适配 | [macos/cases.md](macos/cases.md)、[ios/cases.md](ios/cases.md)，各 13 条；Android/TV 保留原入口 |
+| Mac 当前实际结论 | [r02 完整报告](macos/reports/2026-12-28_build-1_mac-m3pro_r02.md)；包含构建身份、逐项状态、统计与收尾 |
+| 失败、阻塞、复测条件 | [r02 独立清单](macos/failures/2026-12-28_build-1_mac-m3pro_r02.md)；与主报告同名、双向链接；r01 构建失败保留历史 |
+| 可公开画面证据 | [截图索引](../evidence/macos/2026-12-28/README.md)；按日期/轮次追加，不覆盖旧图 |
+| 原始证据和本机包 | `private/macos/2026-12-28_r01/` 的 E 编号日志、脚本、截图及 ZIP；均忽略提交。可运行包为 `build/macos/Build/Products/Release/songguo.app` |
+| 下一轮 | 在 `macos/reports/` 与 `macos/failures/` 同时新建递增轮次文件，更新两处 README 索引；不能直接修改旧轮为通过 |
+
 ## 2. 先确认实际能力
 
-以下为 2026-12-28 阅读源码、既有测试和报告得到的范围，不是本次实测结果。
+以下为 2026-12-28 阅读源码、既有测试和报告得到的范围；代码能力不等于完整实测通过，实际执行以对应轮次报告为准。
 
 | 范围 | 当前依据 | 本轮如何选择 |
 |---|---|---|
@@ -37,7 +49,7 @@ private/                         忽略提交的原始日志、媒体、CSV、�
 | 包内 MP4/MKV 枚举、libmpv 样片页、状态显示与释放 | `samples.dart`、`mpv_probe.dart` | 执行 COM-P01–P04；P04 需要故障环境 |
 | Android API 28、35、TV API 36 | [基线](../baseline.md)和冒烟脚本 | 仅该历史 Debug 构建的模拟器功能回归通过 |
 | Android API 37.0、37.2 | 同一基线 | 历史播放黑屏，SG-01a 未完成；不能删除失败轮次 |
-| Apple 宿主 | Xcode 工程、plist、entitlements | 当前仓库无 Apple 编译/真机通过报告；先构建再执行，不套用 Android 结论 |
+| Apple 宿主 | Xcode 工程、plist、entitlements；[Mac r02](macos/reports/2026-12-28_build-1_mac-m3pro_r02.md) | Mac Release 已编译并有 ARM 实体设备部分实测；Intel 运行、iOS 编译/真机及完整验收仍未完成，不套用 Android 或 Mac 结论 |
 | 系统选片、SMB、真实片库、播放指标、字幕策略、家庭协作、Agent、发布 | SG-02–SG-14 未完成 | 用例为后续验收设计；依赖未落地时记“阻塞：未实现 + SG 编号”，不伪装入口或计通过 |
 
 用例“阶段”中的“当前”表示已有实现可回归，不表示 Apple 已通过；“注入”表示需测试桩或专门故障构建；`SG-*` 表示依赖任务。缺少能力不是“不适用”。仅产品范围明确排除、设备确实不支持且经确认的项目可列为“不适用”，记录理由与确认人，不计入通过数。

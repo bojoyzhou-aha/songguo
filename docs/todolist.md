@@ -1,6 +1,8 @@
 # 松果开发任务
 
-在工程根目录运行 `make next` 查看首条未完成项。可并行的工作以依赖列为准。完成后在对应任务下记录提交号、设备和验收结果，更新复选框。门槛见[验收标准](acceptance.md)，步骤见[测试指南](acceptance/TESTING.md)和[公共/平台用例索引](acceptance/README.md)。本次仅整理测试设计，不改变开发与硬件验收状态。
+在工程根目录运行 `make next` 查看首条未完成项。可并行的工作以依赖列为准。完成后在对应任务下记录提交号、设备和验收结果，更新复选框。门槛见[验收标准](acceptance.md)，步骤见[测试指南](acceptance/TESTING.md)和[公共/平台用例索引](acceptance/README.md)。
+
+2026-12-28 已拆分公共/Mac/iOS 用例（`23a443b`），补齐 Mac CocoaPods 宿主集成（`2e11ecd`），`make check` 通过 Rust 3、Flutter 7、Python 2。mac-m3pro 的 [r02 Release 部分实测](acceptance/macos/reports/2026-12-28_build-1_mac-m3pro_r02.md)证明查询、S0 动态画面与退出重开；[独立清单](acceptance/macos/failures/2026-12-28_build-1_mac-m3pro_r02.md)保留输入自动化待复核和功能阻塞。iOS 未构建，SG-02 的 TV/iPhone/系统选片及完整验收未完成；下列 SG 状态不据此勾选。
 
 ## 工程与播放验证
 
