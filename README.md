@@ -4,6 +4,8 @@
 
 ## 分平台硬件验收
 
+[测试指南](docs/acceptance/TESTING.md) · [公共功能用例](docs/acceptance/common/README.md) · [Mac 专项用例](docs/acceptance/macos/cases.md) · [iOS 专项用例](docs/acceptance/ios/cases.md)
+
 [验收说明与报告归档](docs/acceptance/README.md) · [Mac](docs/acceptance/macos/README.md) · [iPhone](docs/acceptance/ios/README.md) · [Android 手机](docs/acceptance/android/README.md)
 
 [松果 3 实体电视硬件验收说明](docs/acceptance/tv/README.md) · **待实测**。在实体电视上使用独立于 ADB 的远程遥控器操作，以实屏画面和声音取证。模拟器回归、手机运行和投屏到电视均不能代替本项。
