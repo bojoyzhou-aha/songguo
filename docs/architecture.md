@@ -7,9 +7,14 @@
 | 目录 | 职责 | 本次状态 |
 |---|---|---|
 | `lib/main.dart`、`lib/src/catalog.dart` | Flutter 初始化、搜索输入、结果和焦点交互 | 手机与宽屏共用一页，示例作品只有剧照 |
-| `crates/songguo-core` | Rust 领域逻辑，后续供家庭服务复用 | 无网络依赖，按片名、类型、题材交集筛选，返回稳定 ID |
+| `crates/songguo-core` | Rust 领域逻辑，后续供家庭服务复用 | 无网络依赖，按片名、类型、题材交集筛选，返回稳定 ID。`library.rs` 解析文件名中的年份、季集和剪辑信息 |
 | `rust/src/api.rs`、`hook/build.dart` | flutter_rust_bridge 接口和 Native Assets 编译 | 异步传输检索条件与结果，Rust 和 Dart 均锁定 2.13.0 |
 | `lib/src/rust/`、`rust/src/frb_generated.rs` | 自动生成的桥接代码 | 随源码分发，接口变更后运行 `make bridge` |
+| `lib/src/library/remote.dart`、`sources_page.dart` | 服务公告、只读连接、目录浏览、导入配置 | SMB 使用 smb_connect，FTP 使用被动模式，媒体经临时回环地址交给播放器 |
+| `lib/src/library/feeds.dart`、`index.dart` | 站点、节目、字幕和片库 | 按来源刷新，保留不同版本与权限，异步追加隔离旧请求 |
+| `lib/src/library/browse.dart`、`assistant.dart`、`voice.dart` | 搜索、逐层选择、中文指令和系统语音 | 本机规则解析，语音转写确认后执行，播放器检查当前会话 |
+| `lib/src/library/demo.dart` | 按需启动的回环测试服务 | 两个模拟站、扩展 M3U、XMLTV 和字幕使用与外部来源相同的解析路径 |
+| `lib/src/playback/source.dart`、`panels.dart` | 资源生命周期、轨道、节目单和进度 | 进度按来源与版本分开，点播可恢复，直播禁用点播定位 |
 | `lib/src/playback/samples.dart` | 枚举包内短片、系统选片，注入候选播放页 | `PlaybackSource` 标识包内资源或单次授权的视频，取消选片不启动引擎 |
 | `lib/src/playback/mpv_probe.dart` | media_kit 调用 libmpv，播放进度、解码属性、异常和释放 | 第一个候选，Android 优先使用 MediaCodec Surface 输出，解码器启动或输出失败时最多回退一次 |
 | `android/`、`ios/`、`macos/` | 宿主入口、设备适配和构建 | Android 含 Leanback 入口，Apple 待在 Mac 验证 |
@@ -20,7 +25,7 @@
 
 1. 使用 `media_kit` 驱动 libmpv，先验证本地短片。`SamplesPage.open` 允许将同一个资源交给另一播放页。SG-04 新增 `vlc_probe.dart`，用 Android LibVLC 和 Apple VLCKit 对比。Media3、AVPlayer 只用于原生基准。每次运行只启动一个引擎。
 2. 在两种候选都跑过后，按共同能力定义播放接口。输入包括资源句柄、版本、起始时间和轨道偏好。输出包括首帧、实际解码器、轨道、进度、缓冲、掉帧、失败和退出。平台相关诊断可缺失，必须保留“未知”。SDK 入口按版本打包，Android 与 Apple 仍各自编译。
-3. 视频数据留在播放引擎和平台图形栈。Flutter 绘制控件，Rust 负责规则与会话。首版要测 Flutter 纹理合成对 HDR、帧时序和功耗的影响。若需要原生 Surface 或平台图层，在输出适配处实现。
+3. 解码帧留在播放引擎和平台图形栈。共享文件通过 Dart 分段读取压缩数据，Rust 桥仅接收文件名和查询字段。Flutter 绘制控件。首版要测 Flutter 纹理合成对 HDR、帧时序和功耗的影响。若需要原生 Surface 或平台图层，在输出适配处实现。
 4. 以经验证的设备、系统版本、编码及输出链路为粒度记录兼容例外。两种候选都无法满足某项原生能力时，再评估局部原生后端。首版避免同时维护多个生产播放栈。
 
 ## 选片与 Android 输出
@@ -28,6 +33,13 @@
 - `songguo/document` 只选择单个视频。Android 通过 `ACTION_OPEN_DOCUMENT` 取得只读描述符，传给 libmpv 的是 `fd://`，软件重试前将描述符定位到开头。iOS 使用 UIDocumentPicker，macOS 使用 NSOpenPanel 和用户选择文件的只读沙箱权限。播放页退出动画结束、播放器停止后释放描述符或安全作用域。当前不保存目录授权，不建立持久索引。
 - Android 默认用 `mediacodec_embed`。设备解码器无法打开、输出缓冲区读取失败或视频输出链初始化失败时，先销毁原播放器，再用 `hwdec=no` 和 libmpv 软件渲染接口建立新会话。页面显示首个失败原因。只在软件路径加载 `libsongguo_video.so`，复用随包的 libmpv。
 - `software_output.cpp` 在原生工作线程等待新帧，复用一张位图。Kotlin 用平台画布写入 Flutter 纹理。按已知显示比例将输出长边限制为 1280 像素，尺寸未知时用 1280 × 720 画布。该上限只限制回退时的画面输出，不能据此推断解码负载或设备性能。
+
+## 来源和会话
+
+- 配置与演示入口见[接入说明](sources.md)。共享凭据仅由本次连接持有，不写入播放 URL、Rust 参数或进度。回环转发每次只暴露一个文件，使用随机端口和路径。FTP 不支持 REST 时禁止定位。退出动画和播放器关闭后回收监听与连接。
+- 共享刷新按目录递归枚举，成功后整体替换该来源的索引。重扫使用相同 ID 去重。重连失败隐藏该来源，其他来源仍可用。全量重扫的耗时与目录规模有关，持久增量扫描待做。
+- 用户提交搜索词后并发请求站点。按题名、年份和类型分组，保留来源和独立播放权限。助手按打开弹窗当时的可见分组解释序号，未确认的识别回调不会启动播放。没有云端模型依赖。
+- 直播切台先使上次请求失效，等待旧播放器释放后启动最后一个频道，线路失败时依次尝试备用地址。节目单按北京时间显示。点播每 5 秒及退后台、退出时尝试保存进度，仅写入标识摘要和时间。当前只有单机单档案。
 
 ## 后续功能约束
 
