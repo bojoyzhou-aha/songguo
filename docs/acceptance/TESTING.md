@@ -57,6 +57,15 @@ make check
 
 ### macOS
 
+当前播放插件仍需要 CocoaPods，不能只准备 Swift Package Manager。先确认 `pod --version`；缺少时按本机批准方式安装，例如已有 Homebrew 时运行 `brew install cocoapods`。Release 默认生成双架构，Rust 目标必须装在实际使用的工具链下：
+
+```bash
+rustup target add --toolchain 1.100.0 aarch64-apple-darwin x86_64-apple-darwin
+export RUSTUP_TOOLCHAIN=1.100.0
+```
+
+`rust/rust-toolchain.toml` 不会自动约束根目录的 `make check`，需确认根目录 `rustc --version` 也为项目要求版本。Flutter 首次获取插件时可能补建 Podfile；Mac 的 Podfile、锁文件及宿主集成应一同审查，不提交 `Pods/`、SDK 缓存或开发机路径。
+
 ```bash
 make deps
 flutter devices
