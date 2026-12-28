@@ -21,3 +21,28 @@ pub fn search_catalog(query: String) -> Vec<SearchHit> {
         })
         .collect()
 }
+
+/// File names only. Directories and connection details stay with the source adapter.
+pub struct FileLabel {
+    pub title: String,
+    pub year: String,
+    pub season: u16,
+    pub episode: u16,
+    pub edition: String,
+}
+
+pub fn describe_files(names: Vec<String>) -> Vec<FileLabel> {
+    names
+        .into_iter()
+        .map(|name| {
+            let m = songguo_core::library::describe(&name);
+            FileLabel {
+                title: m.title,
+                year: m.year,
+                season: m.season,
+                episode: m.episode,
+                edition: m.edition,
+            }
+        })
+        .collect()
+}

@@ -4,10 +4,50 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import 'frb_generated.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 Future<List<SearchHit>> searchCatalog({required String query}) =>
     RustLib.instance.api.crateApiSearchCatalog(query: query);
+
+Future<List<FileLabel>> describeFiles({required List<String> names}) =>
+    RustLib.instance.api.crateApiDescribeFiles(names: names);
+
+/// File names only. Directories and connection details stay with the source adapter.
+class FileLabel {
+  final String title;
+  final String year;
+  final int season;
+  final int episode;
+  final String edition;
+
+  const FileLabel({
+    required this.title,
+    required this.year,
+    required this.season,
+    required this.episode,
+    required this.edition,
+  });
+
+  @override
+  int get hashCode =>
+      title.hashCode ^
+      year.hashCode ^
+      season.hashCode ^
+      episode.hashCode ^
+      edition.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FileLabel &&
+          runtimeType == other.runtimeType &&
+          title == other.title &&
+          year == other.year &&
+          season == other.season &&
+          episode == other.episode &&
+          edition == other.edition;
+}
 
 class SearchHit {
   final String id;

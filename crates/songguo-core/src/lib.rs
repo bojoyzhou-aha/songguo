@@ -1,6 +1,8 @@
 //! Local catalog rules, independent of Flutter, the media engine and the network.
 #![forbid(unsafe_code)]
 
+pub mod library;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Work {
     pub id: &'static str,

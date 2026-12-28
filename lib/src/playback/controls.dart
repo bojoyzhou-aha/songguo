@@ -8,10 +8,17 @@ class PlaybackKeys extends StatelessWidget {
     required this.toggle,
     required this.skip,
     required this.child,
+    this.change,
+    this.guide,
+    this.options,
+    this.tracks,
+    this.voice,
   });
   final VoidCallback toggle;
   final ValueChanged<int> skip;
   final Widget child;
+  final ValueChanged<int>? change;
+  final VoidCallback? guide, options, tracks, voice;
 
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
@@ -19,12 +26,30 @@ class PlaybackKeys extends StatelessWidget {
       for (final key in [
         LogicalKeyboardKey.space,
         LogicalKeyboardKey.mediaPlayPause,
-        LogicalKeyboardKey.select,
-        LogicalKeyboardKey.enter,
+        if (guide == null) LogicalKeyboardKey.select,
+        if (guide == null) LogicalKeyboardKey.enter,
       ])
         SingleActivator(key, includeRepeats: false): toggle,
-      const SingleActivator(LogicalKeyboardKey.arrowLeft): () => skip(-10),
-      const SingleActivator(LogicalKeyboardKey.arrowRight): () => skip(10),
+      if (guide != null) ...{
+        const SingleActivator(LogicalKeyboardKey.select, includeRepeats: false):
+            guide!,
+        const SingleActivator(LogicalKeyboardKey.enter, includeRepeats: false):
+            guide!,
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => change!(1),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => change!(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => change!(0),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): options!,
+      } else ...{
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => skip(-10),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => skip(10),
+        if (tracks != null)
+          const SingleActivator(LogicalKeyboardKey.arrowUp): tracks!,
+        if (voice != null)
+          const SingleActivator(LogicalKeyboardKey.arrowDown): voice!,
+      },
+      if (tracks != null)
+        const SingleActivator(LogicalKeyboardKey.contextMenu): tracks!,
+      if (voice != null) const SingleActivator(LogicalKeyboardKey.keyV): voice!,
       const SingleActivator(LogicalKeyboardKey.escape): () =>
           Navigator.maybePop(context),
     },
@@ -53,10 +78,12 @@ class PlaybackControls extends StatefulWidget {
     required this.player,
     required this.toggle,
     required this.seek,
+    this.seekable = true,
   });
   final Player player;
   final VoidCallback toggle;
   final ValueChanged<Duration> seek;
+  final bool seekable;
 
   @override
   State<PlaybackControls> createState() => _PlaybackControlsState();
@@ -98,7 +125,7 @@ class _PlaybackControlsState extends State<PlaybackControls> {
                     child: Slider(
                       value: position,
                       max: max,
-                      onChanged: max == 0
+                      onChanged: !widget.seekable || max == 0
                           ? null
                           : (v) => setState(() => _drag = v),
                       onChangeEnd: (v) {

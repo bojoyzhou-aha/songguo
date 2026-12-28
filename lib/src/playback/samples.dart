@@ -15,7 +15,12 @@ List<String> sampleAssets(Iterable<String> names) =>
       ..sort();
 
 class SamplesPage extends StatefulWidget {
-  const SamplesPage({super.key, this.open = openMpvProbe});
+  const SamplesPage({
+    super.key,
+    this.open = openMpvProbe,
+    this.subtitleService,
+  });
+  final Uri? subtitleService;
 
   // A second candidate can be tested against exactly the same asset list.
   final Future<void> Function(BuildContext context, PlaybackSource source) open;
@@ -40,6 +45,8 @@ class _SamplesPageState extends State<SamplesPage> {
       source = asset == null
           ? await PlaybackSource.pick()
           : PlaybackSource.asset(asset);
+      if (source != null && source.local)
+        source.subtitleService = widget.subtitleService;
       if (source != null && mounted) await widget.open(context, source);
     } on MissingPluginException {
       _error = '此设备不支持系统选片，请使用内置样片。';

@@ -15,12 +15,14 @@ class LocalVideo(private val activity: Activity, private val channel: MethodChan
     companion object { const val PICK_VIDEO = 5093 }
 
     private var pending: MethodChannel.Result? = null
+    private val details = mutableMapOf<String, Map<String, String>>()
     private val files = mutableMapOf<String, ParcelFileDescriptor>()
 
     init {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "pick" -> pick(result)
+                "info" -> result.success(details[call.arguments])
                 "rewind" -> {
                     val file = files[call.arguments]
                     try {
@@ -32,6 +34,7 @@ class LocalVideo(private val activity: Activity, private val channel: MethodChan
                     }
                 }
                 "release" -> {
+                    details.remove(call.arguments)
                     files.remove(call.arguments)?.closeQuietly()
                     result.success(null)
                 }
@@ -83,6 +86,10 @@ class LocalVideo(private val activity: Activity, private val channel: MethodChan
             } catch (_: IllegalArgumentException) {
                 null
             }
+            val name = runCatching {
+                activity.contentResolver.query(uri, arrayOf("_display_name"), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            }.getOrNull().orEmpty()
             activity.runOnUiThread {
                 if (pending !== result) {
                     file?.closeQuietly()
@@ -95,6 +102,7 @@ class LocalVideo(private val activity: Activity, private val channel: MethodChan
                 } else {
                     val key = "fd://${file.fd}"
                     files[key] = file
+                    details[key] = mapOf("id" to uri.toString(), "name" to name)
                     result.success(key)
                 }
             }
@@ -110,6 +118,7 @@ class LocalVideo(private val activity: Activity, private val channel: MethodChan
         pending?.success(null)
         pending = null
         files.values.forEach { it.closeQuietly() }
+        details.clear()
         files.clear()
     }
 }

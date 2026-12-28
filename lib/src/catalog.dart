@@ -1,5 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:songguo/src/library/browse.dart';
+import 'package:songguo/src/library/index.dart';
+import 'package:songguo/src/library/sources_page.dart';
 import 'package:songguo/src/playback/samples.dart';
 import 'package:songguo/src/rust/api.dart';
 
@@ -13,7 +16,52 @@ class CatalogPage extends StatefulWidget {
 }
 
 class _CatalogPageState extends State<CatalogPage> {
+  final _library = Library();
+
+  Future<void> _browse({bool voice = false, bool live = false}) async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LibraryPage(
+          _library,
+          query: voice || live ? '' : _term.text,
+          voice: voice,
+          live: live,
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _sources() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => SourcesPage(_library)),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _about() async {
+    var build = '松果 0.2.0 (2)';
+    try {
+      build =
+          await const MethodChannel('songguo/system')
+              .invokeMethod<String>('about') ??
+          build;
+    } catch (_) {}
+    if (!mounted) return;
+    showAboutDialog(
+      context: context,
+      applicationName: '松果 3',
+      applicationVersion: build,
+      children: const [
+        Text('家庭影音客户端 · 开发版\n播放引擎 media_kit / libmpv\n无需登录。语音和局域网访问按需开启。'),
+      ],
+    );
+  }
+
   final _term = TextEditingController();
+  final _searchShortcut = FocusNode();
   final _playFocus = FocusNode();
   final _searchFocus = FocusNode();
   final _firstResult = FocusNode();
@@ -45,6 +93,8 @@ class _CatalogPageState extends State<CatalogPage> {
 
   @override
   void dispose() {
+    _library.dispose();
+    _searchShortcut.dispose();
     _playFocus.dispose();
     _searchFocus.dispose();
     _firstResult.dispose();
@@ -80,6 +130,11 @@ class _CatalogPageState extends State<CatalogPage> {
                       ),
                     ),
                   ),
+                  IconButton(
+                    tooltip: '关于',
+                    onPressed: _about,
+                    icon: const Icon(Icons.info_outline),
+                  ),
                   OutlinedButton.icon(
                     focusNode: _playFocus,
                     style: ButtonStyle(
@@ -92,13 +147,17 @@ class _CatalogPageState extends State<CatalogPage> {
                     icon: const Icon(Icons.play_circle_outline),
                     onPressed: () => Navigator.push<void>(
                       context,
-                      MaterialPageRoute(builder: (_) => const SamplesPage()),
+                      MaterialPageRoute(
+                        builder: (_) => SamplesPage(
+                          subtitleService: _library.config.subtitles,
+                        ),
+                      ),
                     ),
                     label: const Text('播放测试'),
                   ),
                 ],
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 10),
               Text(
                 '今晚，想看什么？',
                 style: TextStyle(
@@ -107,31 +166,93 @@ class _CatalogPageState extends State<CatalogPage> {
                 ),
               ),
               const SizedBox(height: 16),
-              TextField(
-                controller: _term,
-                focusNode: _searchFocus,
-                onSubmitted: (_) {
-                  if (_firstResult.context != null) _firstResult.requestFocus();
-                },
-                textInputAction: TextInputAction.search,
-                onChanged: _search,
-                decoration: InputDecoration(
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  prefixIcon: const Icon(Icons.search),
-                  hintText: '片名或类型，例如「海 电影」',
-                  suffixIcon: IconButton(
-                    tooltip: '清空搜索',
-                    icon: const Icon(Icons.clear),
-                    onPressed: () {
-                      _term.clear();
-                      _search('');
-                    },
+              ListenableBuilder(
+                listenable: _searchShortcut,
+                builder: (_, _) => TextField(
+                  controller: _term,
+                  focusNode: _searchFocus,
+                  onSubmitted: (_) {
+                    if (_library.local.isNotEmpty ||
+                        _library.config.sites.isNotEmpty) {
+                      _browse();
+                      return;
+                    }
+                    if (_firstResult.context != null)
+                      _firstResult.requestFocus();
+                  },
+                  textInputAction: TextInputAction.search,
+                  onChanged: _search,
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    enabledBorder:
+                        width >= 900 && _searchShortcut.hasPrimaryFocus
+                        ? OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: const BorderSide(
+                              color: Color(0xff81abff),
+                              width: 3,
+                            ),
+                          )
+                        : null,
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: width >= 900
+                        ? '按确定输入片名，或选「松果助手」说话'
+                        : '片名或类型，例如「海 电影」',
+                    suffixIcon: IconButton(
+                      tooltip: '清空搜索',
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _term.clear();
+                        _search('');
+                      },
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => _browse(),
+                    icon: const Icon(Icons.video_library),
+                    label: const Text('我的片库'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _sources,
+                    icon: const Icon(Icons.folder_open),
+                    label: const Text('家里的资源'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _browse(live: true),
+                    icon: const Icon(Icons.live_tv),
+                    label: const Text('直播'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _browse(voice: true),
+                    icon: const Icon(Icons.mic),
+                    label: const Text('松果助手'),
+                  ),
+                ],
+              ),
+              if (_library.demo) const Text('测试模式 · 打开我的片库或直播体验模拟来源'),
+              if (_library.local.isNotEmpty)
+                ListTile(
+                  title: Text(
+                    '已接入 ${_library.local.length} 个条目 · ${_library.stations.length} 个频道',
+                  ),
+                  subtitle: Text(
+                    _term.text.isEmpty
+                        ? '进入我的片库，浏览作品与播放历史'
+                        : '查找「${_term.text}」及已配置站点',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _browse(),
+                ),
+              const SizedBox(height: 12),
               FutureBuilder<List<SearchHit>>(
                 future: _hits,
                 builder: (context, snapshot) {
@@ -199,8 +320,16 @@ class _CatalogPageState extends State<CatalogPage> {
       },
       child: Focus(
         autofocus: true,
+        focusNode: _searchShortcut,
         skipTraversal: true,
         onKeyEvent: (node, event) {
+          if (node.hasPrimaryFocus &&
+              event is KeyDownEvent &&
+              (event.logicalKey == LogicalKeyboardKey.select ||
+                  event.logicalKey == LogicalKeyboardKey.enter)) {
+            _focusSearch();
+            return KeyEventResult.handled;
+          }
           if (node.hasPrimaryFocus &&
               event is KeyDownEvent &&
               event.logicalKey == LogicalKeyboardKey.arrowDown) {

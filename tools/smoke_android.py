@@ -62,7 +62,7 @@ def wait_for(label, package=APP, exact=False):
             continue
         for node in root.iter("node"):
             text = " ".join(node.get(key, "") for key in ("content-desc", "text", "class"))
-            matches = node.get("text") == label if exact else label in text
+            matches = label in (node.get("text"), node.get("content-desc")) if exact else label in text
             if node.get("package") == package and matches:
                 return node
     screen("failure")
@@ -149,6 +149,83 @@ def check_picker():
         adb("shell", "rm", "-f", remote)
 
 
+def check_library():
+    """Dedicated sg35 only. Reuse the bundled, silent clip for every item."""
+    require(AVD == "sg35", "片库流程仅用于 sg35")
+
+    def key(code):
+        adb("shell", "input", "keyevent", "KEYCODE_" + code)
+
+    def back(count=1):
+        for _ in range(count):
+            key("BACK")
+            time.sleep(.7)
+
+    tap(wait_for("家里的资源"))
+    tap(wait_for("载入测试数据"))
+    wait_for("频道 6 · 搜索站 2")
+    back()
+    tap(wait_for("我的片库", exact=True))
+    tap(wait_for("共 2 季"))
+    tap(wait_for("第2季 · 2 集"))
+    tap(wait_for("第2季 第1集"))
+    tap(wait_for("导演剪辑版"))
+    # Repeated runs can start with a saved position.
+    dialog = wait_for("导演剪辑版")
+    if "上次看到" in dialog.get("content-desc", ""):
+        tap(wait_for("从头开始", exact=True))
+    else:
+        tap(wait_for("播放", exact=True))
+    check_video("library")
+    status = wait_for("Songguo subtitle test").get("content-desc")
+    position = re.search(r"00:0([1-8]) / 00:12", status)
+    require(position and "松果字幕测试" in status, "缺少双语字幕或播放进度")
+    tap(wait_for("音轨与字幕"))
+    tap(wait_for("延后 0.1 秒"))
+    wait_for("偏移 0.1 秒")
+    screen("library-tracks")
+    back(2)
+    tap(wait_for("导演剪辑版"))
+    wait_for(f"上次看到 {position[1]} 秒")
+    screen("library-resume")
+    tap(wait_for("继续播放", exact=True))
+    time.sleep(1.5)
+    adb("shell", "input", "tap", "65", "2050")
+    resumed = wait_for("hwdec-current").get("content-desc")
+    current = re.search(r"00:(\d+) / 00:12", resumed)
+    require(current and int(position[1]) <= int(current[1]) <= int(position[1])+3,
+            "未按版本恢复定位")
+    back(5)
+    print("测试片库、选季集版本、双语字幕、偏移与续播通过", flush=True)
+    tap(wait_for("直播", exact=True))
+    tap(wait_for("CCTV-5"))
+    wait_for("正在播")
+    # First key on a touch device may just change input mode. Navigate to
+    # a known starting channel in the guide using the directional controls.
+    key("DPAD_UP")
+    time.sleep(.7)
+    key("DPAD_CENTER")
+    wait_for("节目单 · 北京时间")
+    tap(wait_for("CCTV-1\n测试节目"))
+    time.sleep(.8)
+    for _ in range(5):
+        key("DPAD_UP")
+    time.sleep(1.2)
+    status = wait_for("正在播").get("content-desc")
+    require("东方卫视" in status and "接下来" in status, "连续换台结果或节目单不匹配")
+    screen("library-live")
+    key("DPAD_CENTER")
+    wait_for("节目单 · 北京时间")
+    wait_for("正在播 ·")
+    screen("library-guide")
+    back()
+    key("DPAD_RIGHT")
+    wait_for("线路 2")
+    back(3)
+    wait_for("海岸来信")
+    print("连续五次换台、当前和下一节目、线路与返回通过", flush=True)
+
+
 def main():
     require(adb("emu", "avd", "name").splitlines()[0] == AVD, "需要专用 " + AVD + " 模拟器")
     require(adb("shell", "getprop", "sys.boot_completed") == "1", "请等待启动完成")
@@ -203,6 +280,8 @@ def main():
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     wait_for("海岸来信")
     screen("returned")
+    if os.environ.get("SG_LIBRARY") == "1":
+        check_library()
     print("返回片库通过。模拟器结果仅用于功能验收。")
 
 

@@ -38,7 +38,7 @@ bridge: deps
 	flutter_rust_bridge_codegen generate
 
 check: deps core
-	dart format --output=none --set-exit-if-changed lib/main.dart lib/src/catalog.dart lib/src/playback hook test
+	dart format --output=none --set-exit-if-changed lib/main.dart lib/src/catalog.dart lib/src/library lib/src/playback hook test
 	flutter analyze --no-pub lib test hook
 	cargo build --locked -p songguo_bridge
 	FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR="$(CURDIR)/target/debug" flutter test --no-pub -r expanded
