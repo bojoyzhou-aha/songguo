@@ -21,7 +21,7 @@
 | 播放 | `lib/src/playback/samples.dart` 用 `SamplesPage.open` 接入候选播放页。`lib/src/playback/mpv_probe.dart` 管理播放器生命周期。媒体字节、解码帧、平台句柄和访问凭据不经过 Dart 与 Rust 的桥接接口。 |
 
 - Flutter 异步回调先确认页面仍挂载、请求或播放器仍是当前实例。退出、失败和切换引擎时取消订阅并释放旧资源。避免旧会话的迟到错误关闭新播放器。
-- Android 优先走 MediaCodec Surface。解码器打开失败时最多尝试一次软件解码，并显示回退状态。保留首个失败原因，避免重试循环。
+- Android 优先走 MediaCodec Surface。解码器打开或输出失败时最多尝试一次软件解码，并显示回退状态。保留首个失败原因，避免重试循环。
 - 沿用 `analysis_options.yaml` 和相邻代码的写法。Dart 用 `dart format`，Rust 用 `cargo fmt --all`。依赖变更时同步审查 `pubspec.lock` 和 `Cargo.lock`。桥接生成器版本与两端依赖保持匹配。
 
 ## 按变更选择验证
@@ -46,6 +46,8 @@ Android 使用 JDK 21、JVM 17、minSdk 28、compileSdk 与 targetSdk 37。检�
 按 `README.md` 准备专用镜像，一次启动一台。启动、测试和关机使用相同的 `API`、`IMAGE37` 或 `TV` 参数。`make smoke TV=1` 仅用于电视模拟器。
 
 复现 SG-01a 时运行 `make emulator API=37`，等待开机后在另一终端运行 `make smoke API=37`。检查 `build/smoke-37/` 中的 `video-1.png` 和 `video-2.png`，再对照播放器、MediaCodec 和 EGL 日志。用 `API=37 bash tools/android.sh stop` 关闭本次启动的模拟器。
+
+系统选片用 `make smoke API=35 SG_PICKER=1`，仅在默认英文 sg35 模拟器上执行。选片回归须确认松果自己的播放页、进度和画面，避免误用系统文件管理器预览。Apple 授权和 Android 文件描述符在播放器停止后释放。
 
 区分截屏失败、解码失败和输出黑屏。尺寸回调与进度推进都可能早于解码错误。保留 `tools/smoke_android.py` 的亮度、饱和度和帧差检查，不能仅凭进度判定播放成功。
 
