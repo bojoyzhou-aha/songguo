@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:songguo/src/playback/samples.dart';
 import 'package:songguo/src/rust/api.dart';
@@ -13,10 +14,30 @@ class CatalogPage extends StatefulWidget {
 
 class _CatalogPageState extends State<CatalogPage> {
   final _term = TextEditingController();
-  late Future<List<SearchHit>> _hits = widget.search(query: '');
+  final _playFocus = FocusNode();
+  final _searchFocus = FocusNode();
+  final _firstResult = FocusNode();
+
+  void _focusSearch() {
+    _searchFocus.requestFocus();
+    _term.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _term.text.length,
+    );
+  }
+
+  late Future<List<SearchHit>> _hits = _request('');
+
+  Future<List<SearchHit>> _request(String query) {
+    // A request can fail before the next frame attaches FutureBuilder, or
+    // be superseded before a build. FutureBuilder still sees the original error.
+    final request = Future.sync(() => widget.search(query: query));
+    request.ignore();
+    return request;
+  }
 
   void _search(String query) {
-    final request = widget.search(query: query);
+    final request = _request(query);
     setState(() {
       _hits = request;
     });
@@ -24,6 +45,9 @@ class _CatalogPageState extends State<CatalogPage> {
 
   @override
   void dispose() {
+    _playFocus.dispose();
+    _searchFocus.dispose();
+    _firstResult.dispose();
     _term.dispose();
     super.dispose();
   }
@@ -33,125 +57,227 @@ class _CatalogPageState extends State<CatalogPage> {
     final width = MediaQuery.sizeOf(context).width;
     // The 1080p TV image exposes a 960 dp viewport at 320 dpi.
     final columns = width >= 900 ? 4 : (width >= 680 ? 3 : 2);
-    return Scaffold(
+    final page = Scaffold(
       body: SafeArea(
-        child: ListView(
+        child: SingleChildScrollView(
           padding: EdgeInsets.symmetric(horizontal: width * .05, vertical: 24),
-          children: [
-            Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.asset('assets/sg3/sg3-icon.png', width: 38),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    '松果',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.asset('assets/sg3/sg3-icon.png', width: 38),
                   ),
-                ),
-                OutlinedButton.icon(
-                  style: ButtonStyle(
-                    backgroundColor: WidgetStateProperty.resolveWith(
-                      (states) => states.contains(WidgetState.focused)
-                          ? const Color(0xff203d96)
-                          : null,
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      '松果',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                  icon: const Icon(Icons.play_circle_outline),
-                  onPressed: () => Navigator.push<void>(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SamplesPage()),
+                  OutlinedButton.icon(
+                    focusNode: _playFocus,
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStateProperty.resolveWith(
+                        (states) => states.contains(WidgetState.focused)
+                            ? const Color(0xff203d96)
+                            : null,
+                      ),
+                    ),
+                    icon: const Icon(Icons.play_circle_outline),
+                    onPressed: () => Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SamplesPage()),
+                    ),
+                    label: const Text('播放测试'),
                   ),
-                  label: const Text('播放测试'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 32),
-            Text(
-              '今晚，想看什么？',
-              style: TextStyle(
-                fontSize: width < 680 ? 28 : 40,
-                fontWeight: FontWeight.w700,
+                ],
               ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _term,
-              textInputAction: TextInputAction.search,
-              onChanged: _search,
-              decoration: InputDecoration(
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                prefixIcon: const Icon(Icons.search),
-                hintText: '片名或类型，例如「海 电影」',
-                suffixIcon: IconButton(
-                  tooltip: '清空搜索',
-                  icon: const Icon(Icons.clear),
-                  onPressed: () {
-                    _term.clear();
-                    _search('');
-                  },
+              const SizedBox(height: 32),
+              Text(
+                '今晚，想看什么？',
+                style: TextStyle(
+                  fontSize: width < 680 ? 28 : 40,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
-            FutureBuilder<List<SearchHit>>(
-              future: _hits,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return TextButton(
-                    onPressed: () => _search(_term.text),
-                    child: const Text('片库查询失败，点击重试'),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _term,
+                focusNode: _searchFocus,
+                onSubmitted: (_) {
+                  if (_firstResult.context != null) _firstResult.requestFocus();
+                },
+                textInputAction: TextInputAction.search,
+                onChanged: _search,
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: '片名或类型，例如「海 电影」',
+                  suffixIcon: IconButton(
+                    tooltip: '清空搜索',
+                    icon: const Icon(Icons.clear),
+                    onPressed: () {
+                      _term.clear();
+                      _search('');
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              FutureBuilder<List<SearchHit>>(
+                future: _hits,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return TextButton(
+                      onPressed: () => _search(_term.text),
+                      child: const Text('片库查询失败，点击重试'),
+                    );
+                  }
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const LinearProgressIndicator();
+                  }
+                  final items = snapshot.requireData;
+                  if (items.isEmpty) {
+                    return const Text('没有找到相关作品，试试缩短关键词。');
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '示例片库  ·  ${items.length} 部',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 14),
+                      GridView.count(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisCount: columns,
+                        mainAxisSpacing: 18,
+                        crossAxisSpacing: 14,
+                        mainAxisExtent:
+                            (width * .9 - (columns - 1) * 14) / columns * .48 +
+                            68,
+                        children: [
+                          for (final item in items)
+                            _Card(
+                              key: ValueKey(item.id),
+                              item: item,
+                              focusNode: item == items.first
+                                  ? _firstResult
+                                  : null,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        '示例作品仅含剧照。实际播放请打开「播放测试」。',
+                        style: TextStyle(color: Color(0xffa4b6ce)),
+                      ),
+                    ],
                   );
-                }
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const LinearProgressIndicator();
-                }
-                final items = snapshot.requireData;
-                if (items.isEmpty) {
-                  return const Text('没有找到相关作品，试试缩短关键词。');
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '示例片库  ·  ${items.length} 部',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 14),
-                    GridView.count(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisCount: columns,
-                      mainAxisSpacing: 18,
-                      crossAxisSpacing: 14,
-                      mainAxisExtent:
-                          (width * .9 - (columns - 1) * 14) / columns * .48 +
-                          68,
-                      children: [for (final item in items) _Card(item: item)],
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      '示例作品仅含剧照。实际播放请打开「播放测试」。',
-                      style: TextStyle(color: Color(0xffa4b6ce)),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ],
+                },
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
+            _focusSearch,
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+            _focusSearch,
+      },
+      child: Focus(
+        autofocus: true,
+        skipTraversal: true,
+        onKeyEvent: (node, event) {
+          if (node.hasPrimaryFocus &&
+              event is KeyDownEvent &&
+              event.logicalKey == LogicalKeyboardKey.arrowDown) {
+            _playFocus.requestFocus();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: page,
       ),
     );
   }
 }
 
-class _Card extends StatelessWidget {
-  const _Card({required this.item});
+class _Card extends StatefulWidget {
+  const _Card({super.key, required this.item, this.focusNode});
 
+  final SearchHit item;
+  final FocusNode? focusNode;
+
+  @override
+  State<_Card> createState() => _CardState();
+}
+
+class _CardState extends State<_Card> {
+  bool _focused = false;
+
+  void _focus(bool focused) {
+    setState(() => _focused = focused);
+    if (focused) {
+      Scrollable.ensureVisible(context, alignment: .5);
+    }
+  }
+
+  void _details() {
+    final item = widget.item;
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(item.title),
+        content: Text('${item.genre} · ${item.kind}\n\n示例作品仅含剧照，暂无可播放来源。'),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(context),
+            child: const Text('返回片库'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: InkWell(
+      focusNode: widget.focusNode,
+      borderRadius: BorderRadius.circular(12),
+      onFocusChange: _focus,
+      onTap: _details,
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: _focused ? const Color(0xff9acaff) : const Color(0x00000000),
+            width: 3,
+          ),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: _Poster(item: widget.item),
+      ),
+    ),
+  );
+}
+
+class _Poster extends StatelessWidget {
+  const _Poster({required this.item});
   final SearchHit item;
 
   @override

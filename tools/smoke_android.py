@@ -6,6 +6,7 @@ import re
 import subprocess
 import tempfile
 import time
+import uuid
 import xml.etree.ElementTree as ET
 
 from PIL import Image, ImageChops, ImageStat
@@ -50,7 +51,7 @@ def screen(label):
     return image
 
 
-def wait_for(label):
+def wait_for(label, package=APP, exact=False):
     path = "/sdcard/sg-window.xml"
     for _ in range(5):
         adb("shell", "rm", "-f", path)
@@ -61,7 +62,8 @@ def wait_for(label):
             continue
         for node in root.iter("node"):
             text = " ".join(node.get(key, "") for key in ("content-desc", "text", "class"))
-            if node.get("package") == APP and label in text:
+            matches = node.get("text") == label if exact else label in text
+            if node.get("package") == package and matches:
                 return node
     screen("failure")
     raise RuntimeError(f"未出现 {label}")
@@ -75,6 +77,76 @@ def tap(node):
 def center(image):
     width, height = image.size
     return image.crop((width//10, height*43//100, width*9//10, height*57//100))
+
+
+def check_video(label):
+    time.sleep(2)
+    image = screen(f"{label}-1")
+    first = center(image)
+    time.sleep(1)
+    second = center(screen(f"{label}-2"))
+    for frame in [first, second]:
+        _, saturation, value = ImageStat.Stat(frame.convert("HSV")).mean
+        require(saturation > 75 and value > 75, "未检测到彩色测试图案，可能黑屏或播放失败")
+    change = sum(ImageStat.Stat(ImageChops.difference(first, second)).mean) / 3
+    require(change > 1, "两帧差异过小，请检查是否卡住")
+    print(f"测试图案动态变化通过，中央区域平均差异 {change:.2f}", flush=True)
+    if TV:
+        adb("shell", "input", "keyevent", "KEYCODE_DPAD_CENTER")
+    else:
+        # Pause with touch. A keyboard event on a phone can first switch input modes.
+        width, height = image.size
+        adb("shell", "input", "tap", str(width // 16), str(height * 865 // 1000))
+
+
+def check_picker():
+    # The stock English DocumentsUI navigation below is specific to sg35.
+    require(AVD == "sg35", "本地选片脚本仅用于 sg35")
+    picker = "com.android.documentsui"
+    name = f"sg-{uuid.uuid4().hex[:8]}.mp4"
+    remote = "/sdcard/Download/" + name
+    try:
+        adb("push", "assets/samples/sg-smoke.mp4", remote)
+        adb("shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+            "-d", "file://" + remote)
+        tap(wait_for("打开本地视频"))
+        wait_for("Show roots", picker)
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        tap(wait_for("打开本地视频"))
+        tap(wait_for("Show roots", picker))
+        tap(wait_for("Downloads", picker))
+        tap(wait_for(name, picker, exact=True))
+        check_video("local")
+        wait_for("libmpv · 本地视频")
+        status = wait_for("hwdec-current").get("content-desc")
+        require(re.search(r"00:0[1-8] / 00:12", status), "本地短片未在播放中暂停")
+        paused_frame = screen("local-paused")
+        paused = center(paused_frame)
+        time.sleep(1)
+        still = center(screen("local-still"))
+        require(sum(ImageStat.Stat(ImageChops.difference(paused, still)).mean) / 3 < 1,
+                "暂停后测试画面仍在变化")
+        require(wait_for("hwdec-current").get("content-desc") == status, "暂停后进度仍在变化")
+        print(f"触控暂停 {status.splitlines()[0]}", flush=True)
+        # Drag the thumb on the stock portrait sg35 image. Check the actual
+        # position after release, not just the drag preview.
+        thumb = wait_for("%")
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", thumb.get("bounds")))
+        y = str((y1 + y2) // 2)
+        width = paused_frame.width
+        adb("shell", "input", "swipe", str((x1 + x2) // 2), y, str(width * 48 // 100), y, "450")
+        time.sleep(1)
+        after = wait_for("hwdec-current").get("content-desc")
+        require(after != status and re.search(r"00:0[567] / 00:12", after), "拖动进度条后时间未定位")
+        seek = center(screen("local-seek"))
+        require(sum(ImageStat.Stat(ImageChops.difference(paused, seek)).mean) / 3 > 1,
+                "拖动后画面没有变化")
+        print(f"拖动定位 {after.splitlines()[0]}", flush=True)
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        wait_for("打开本地视频")
+        print("系统选片、取消、重选、暂停、拖动定位和退出通过", flush=True)
+    finally:
+        adb("shell", "rm", "-f", remote)
 
 
 def main():
@@ -115,20 +187,19 @@ def main():
         print("搜索、空结果、清空恢复通过", flush=True)
         tap(wait_for("播放测试"))
         tap(wait_for("sg-smoke.mp4"))
-    time.sleep(2)
-    first = center(screen("video-1"))
-    time.sleep(1)
-    second = center(screen("video-2"))
-    for frame in [first, second]:
-        _, saturation, value = ImageStat.Stat(frame.convert("HSV")).mean
-        require(saturation > 75 and value > 75, "未检测到彩色测试图案，可能黑屏或播放失败")
-    change = sum(ImageStat.Stat(ImageChops.difference(first, second)).mean) / 3
-    require(change > 1, "两帧差异过小，请检查是否卡住")
-    print(f"测试图案动态变化通过，中央区域平均差异 {change:.2f}", flush=True)
+    check_video("video")
     status = wait_for("hwdec-current")
     print(status.get("content-desc"))
+    require(re.search(r"00:0[1-9] / 00:12", status.get("content-desc")),
+            "未在样片播放中暂停")
+    if TV:
+        adb("shell", "input", "keyevent", "KEYCODE_DPAD_LEFT")
+        wait_for("00:00 / 00:12")
+        print("遥控器确定暂停、左键回到开头通过", flush=True)
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     wait_for("本地样片")
+    if os.environ.get("SG_PICKER") == "1":
+        check_picker()
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     wait_for("海岸来信")
     screen("returned")

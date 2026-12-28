@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22)
+project(songguo_video LANGUAGES CXX)
+add_library(songguo_video SHARED software_output.cpp)
+target_compile_features(songguo_video PRIVATE cxx_std_17)
+target_compile_options(songguo_video PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(songguo_video PRIVATE jnigraphics dl)

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:songguo/src/playback/mpv_probe.dart';
+import 'package:songguo/src/playback/source.dart';
 
 List<String> sampleAssets(Iterable<String> names) =>
     names
@@ -17,7 +18,7 @@ class SamplesPage extends StatefulWidget {
   const SamplesPage({super.key, this.open = openMpvProbe});
 
   // A second candidate can be tested against exactly the same asset list.
-  final Future<void> Function(BuildContext context, String asset) open;
+  final Future<void> Function(BuildContext context, PlaybackSource source) open;
 
   @override
   State<SamplesPage> createState() => _SamplesPageState();
@@ -26,6 +27,38 @@ class SamplesPage extends StatefulWidget {
 class _SamplesPageState extends State<SamplesPage> {
   final _samples = AssetManifest.loadFromAssetBundle(rootBundle)
       .then((manifest) => sampleAssets(manifest.listAssets()));
+
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _open([String? asset]) async {
+    if (_busy) return;
+    _busy = true;
+    setState(() => _error = null);
+    PlaybackSource? source;
+    try {
+      source = asset == null
+          ? await PlaybackSource.pick()
+          : PlaybackSource.asset(asset);
+      if (source != null && mounted) await widget.open(context, source);
+    } on MissingPluginException {
+      _error = '此设备不支持系统选片，请使用内置样片。';
+    } on PlatformException catch (e) {
+      _error = e.code == 'unavailable'
+          ? '设备没有文件选择器，请使用内置样片。'
+          : '无法读取视频，请重新选择文件并允许访问。';
+    } catch (_) {
+      _error = '文件不可用，请重新选择。';
+    } finally {
+      try {
+        await source?.release();
+      } on PlatformException {
+        _error = '关闭文件失败，请返回后重试。';
+      }
+      _busy = false;
+      if (mounted) setState(() {});
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -56,8 +89,17 @@ class _SamplesPageState extends State<SamplesPage> {
                   focusColor: const Color(0xff203d96),
                   leading: const Icon(Icons.play_arrow),
                   title: Text(asset.split('/').last),
-                  onTap: () => widget.open(context, asset),
+                  onTap: () => _open(asset),
                 ),
+              ListTile(
+                autofocus: items.isEmpty,
+                focusColor: const Color(0xff203d96),
+                leading: const Icon(Icons.folder_open),
+                title: const Text('打开本地视频'),
+                onTap: _open,
+              ),
+              if (_error != null)
+                Semantics(liveRegion: true, child: Text(_error!)),
             ],
           );
         },
